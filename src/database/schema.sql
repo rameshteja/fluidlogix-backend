@@ -37,6 +37,7 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE NOT NULL,
     phone VARCHAR(50) NOT NULL,
     category VARCHAR(50) NOT NULL, -- 'Drivers', 'Owners', 'Companies'
+    password VARCHAR(255),
     license_no VARCHAR(100),
     license_expiry_date DATE,
     assigned_vehicle VARCHAR(100),
@@ -47,7 +48,15 @@ CREATE TABLE users (
     vehicles_count INTEGER DEFAULT 0,
     drivers_count INTEGER DEFAULT 0,
     date_registered DATE DEFAULT CURRENT_DATE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    profile_image VARCHAR(512),
+    address_proof VARCHAR(512),
+    driving_license_doc VARCHAR(512),
+    pan_card_doc VARCHAR(512),
+    company_registration_doc VARCHAR(512),
+    created_by VARCHAR(64),
+    updated_by VARCHAR(64),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ------------------------------------------------------------------------------
@@ -78,7 +87,10 @@ CREATE TABLE banks (
     total_settled_ytd_display VARCHAR(50),
     tds_declaration_submitted BOOLEAN DEFAULT TRUE,
     created_date VARCHAR(50),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_by VARCHAR(64),
+    updated_by VARCHAR(64),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ------------------------------------------------------------------------------
@@ -99,7 +111,8 @@ CREATE TABLE fleet (
     current_location VARCHAR(255),
     registration_date DATE DEFAULT CURRENT_DATE,
     gps_status VARCHAR(50) DEFAULT 'Online',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ------------------------------------------------------------------------------

@@ -11,6 +11,7 @@ import { BillingModule } from './modules/billing/billing.module';
 import { LoadLogsModule } from './modules/load-logs/load-logs.module';
 import { CapabilitiesModule } from './modules/capabilities/capabilities.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { EmailModule } from './modules/email/email.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
       load: [configuration],
     }),
     DatabaseModule,
+    EmailModule,
     AuthModule,
     UsersModule,
     BanksModule,

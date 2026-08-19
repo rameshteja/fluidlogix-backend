@@ -67,61 +67,90 @@ export const CAPABILITY_CATEGORIES = [
   },
 ];
 
+function mapRoleRow(row: any) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    description: row.description,
+    badgeColor: row.badge_color,
+    userCount: parseInt(row.user_count || 0, 10),
+    isSystemLocked: row.is_system_locked,
+    securityLevel: row.security_level,
+    permissions:
+      typeof row.permissions === 'string'
+        ? JSON.parse(row.permissions)
+        : row.permissions,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 @Injectable()
 export class CapabilitiesService {
   constructor(private storeService: StoreService) {}
 
   async getRoles() {
-    return this.storeService.roles;
+    const res = await this.storeService.query('SELECT * FROM roles ORDER BY created_at ASC');
+    return res.rows.map(mapRoleRow);
   }
 
   async getMatrix() {
+    const roles = await this.getRoles();
     return {
       categories: CAPABILITY_CATEGORIES,
-      roles: this.storeService.roles,
+      roles,
     };
   }
 
   async findRoleById(id: string) {
-    const role = this.storeService.roles.find(
-      (r) => r.id.toLowerCase() === id.toLowerCase() || r.code.toLowerCase() === id.toLowerCase(),
+    const res = await this.storeService.query(
+      'SELECT * FROM roles WHERE LOWER(id) = LOWER($1) OR LOWER(code) = LOWER($1)',
+      [id],
     );
 
-    if (!role) {
+    if (res.rows.length === 0) {
       throw new NotFoundException(`Role with ID "${id}" not found`);
     }
 
-    return role;
+    return mapRoleRow(res.rows[0]);
   }
 
   async createRole(dto: { name: string; code: string; description: string; permissions?: any }) {
-    const newRole = {
-      id: `ROLE-${(this.storeService.roles.length + 1).toString().padStart(2, '0')}`,
-      name: dto.name,
-      code: dto.code.toUpperCase(),
-      description: dto.description,
-      badgeColor: 'bg-blue-500/15 text-blue-500 border-blue-500/30',
-      userCount: 0,
-      isSystemLocked: false,
-      securityLevel: 'Standard',
-      permissions: dto.permissions || {},
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const countRes = await this.storeService.query('SELECT COUNT(*) FROM roles');
+    const totalCount = parseInt(countRes.rows[0].count, 10);
+    const id = `ROLE-${(totalCount + 1).toString().padStart(2, '0')}`;
+    const code = dto.code.toUpperCase();
+    const badgeColor = 'bg-blue-500/15 text-blue-500 border-blue-500/30';
+    const permissions = JSON.stringify(dto.permissions || {});
 
-    this.storeService.roles.push(newRole);
-    return newRole;
+    const res = await this.storeService.query(
+      `INSERT INTO roles (
+        id, name, code, description, badge_color, user_count, is_system_locked,
+        security_level, permissions
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [id, dto.name, code, dto.description, badgeColor, 0, false, 'Standard', permissions],
+    );
+
+    return mapRoleRow(res.rows[0]);
   }
 
   async updateRole(id: string, dto: { name?: string; description?: string; permissions?: any }) {
-    const role = await this.findRoleById(id);
+    const existing = await this.findRoleById(id);
 
-    if (dto.name) role.name = dto.name;
-    if (dto.description) role.description = dto.description;
-    if (dto.permissions) role.permissions = dto.permissions;
-    role.updatedAt = new Date().toISOString();
+    const name = dto.name !== undefined ? dto.name : existing.name;
+    const description = dto.description !== undefined ? dto.description : existing.description;
+    const permissions = dto.permissions !== undefined ? JSON.stringify(dto.permissions) : JSON.stringify(existing.permissions);
 
-    return role;
+    const res = await this.storeService.query(
+      `UPDATE roles SET
+        name = $1, description = $2, permissions = $3, updated_at = CURRENT_TIMESTAMP
+      WHERE LOWER(id) = LOWER($4) RETURNING *`,
+      [name, description, permissions, id],
+    );
+
+    return mapRoleRow(res.rows[0]);
   }
 
   async removeRole(id: string) {
@@ -130,33 +159,21 @@ export class CapabilitiesService {
       throw new NotFoundException(`System locked role "${role.name}" cannot be deleted`);
     }
 
-    const index = this.storeService.roles.findIndex((r) => r.id === role.id);
-    const removed = this.storeService.roles.splice(index, 1)[0];
-    return { success: true, removedId: id, role: removed };
+    await this.storeService.query('DELETE FROM roles WHERE LOWER(id) = LOWER($1)', [id]);
+    return { success: true, removedId: id, role };
   }
 
   async getRoleUsers() {
-    return [
-      {
-        id: 'usr-01',
-        name: 'Ramesh Teja (Root)',
-        email: 'admin@fluidlogix.com',
-        designation: 'Chief Technology Officer',
-        roleId: 'ROLE-01',
-        department: 'Executive & Systems',
-        status: 'Active',
-        assignedOn: '12 Jan 2026',
-      },
-      {
-        id: 'usr-02',
-        name: 'Ravi Kumar (Fleet Owner)',
-        email: 'ravi.kumar@logisticsnet.in',
-        designation: 'Key Fleet Partner',
-        roleId: 'ROLE-02',
-        department: 'Vendor Fleet Hub',
-        status: 'Active',
-        assignedOn: '18 Jan 2026',
-      },
-    ];
+    const res = await this.storeService.query("SELECT * FROM users WHERE status = 'Active' LIMIT 5");
+    return res.rows.map((u: any, idx: number) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      designation: u.category === 'Drivers' ? 'Driver Operator' : 'Fleet Administrator',
+      roleId: idx === 0 ? 'ROLE-01' : 'ROLE-02',
+      department: 'Fleet & Logistics Operations',
+      status: u.status,
+      assignedOn: u.date_registered,
+    }));
   }
 }

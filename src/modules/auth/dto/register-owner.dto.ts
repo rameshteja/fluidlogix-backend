@@ -12,6 +12,11 @@ export class RegisterOwnerDto {
   @IsNotEmpty()
   email: string;
 
+  @ApiPropertyOptional({ example: 'Password123!' })
+  @IsOptional()
+  @IsString()
+  password?: string;
+
   @ApiProperty({ example: '+91 98765 43210' })
   @IsString()
   @IsNotEmpty()
@@ -32,4 +37,19 @@ export class RegisterOwnerDto {
   @IsOptional()
   @IsString()
   panNumber?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/profiles/ravi.jpg' })
+  @IsOptional()
+  @IsString()
+  profileImage?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/docs/address_ravi.pdf' })
+  @IsOptional()
+  @IsString()
+  addressProof?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/docs/pan_ravi.pdf' })
+  @IsOptional()
+  @IsString()
+  panCardDoc?: string;
 }

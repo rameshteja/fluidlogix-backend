@@ -35,6 +35,11 @@ export class CreateUserDto {
   @IsNotEmpty()
   email: string;
 
+  @ApiPropertyOptional({ example: 'Password123!' })
+  @IsOptional()
+  @IsString()
+  password?: string;
+
   @ApiProperty({ enum: UserCategory, example: UserCategory.DRIVERS })
   @IsEnum(UserCategory)
   category: UserCategory;
@@ -73,4 +78,14 @@ export class CreateUserDto {
   @IsOptional()
   @IsEnum(UserStatus)
   status?: UserStatus = UserStatus.ACTIVE;
+
+  @ApiPropertyOptional({ example: 'usr-admin' })
+  @IsOptional()
+  @IsString()
+  createdBy?: string;
+
+  @ApiPropertyOptional({ example: 'usr-admin' })
+  @IsOptional()
+  @IsString()
+  updatedBy?: string;
 }

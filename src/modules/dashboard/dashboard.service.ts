@@ -6,19 +6,27 @@ export class DashboardService {
   constructor(private storeService: StoreService) {}
 
   async getStats() {
-    const fleet = this.storeService.fleet;
-    const loadLogs = this.storeService.loadLogs;
-    const users = this.storeService.users;
-    const billing = this.storeService.billing;
+    const fleetRes = await this.storeService.query('SELECT status FROM fleet');
+    const totalFleetCount = fleetRes.rows.length;
+    const activeFleetCount = fleetRes.rows.filter(
+      (v: any) => v.status === 'Active' || v.status === 'Transit',
+    ).length;
 
-    const activeFleetCount = fleet.filter((v) => v.status === 'Active' || v.status === 'Transit').length;
-    const totalFleetCount = fleet.length;
+    const logsRes = await this.storeService.query(
+      "SELECT COUNT(*) FROM load_logs WHERE status = 'In Transit'",
+    );
+    const activeLoadsCount = parseInt(logsRes.rows[0].count, 10);
 
-    const activeLoadsCount = loadLogs.filter((l) => l.status === 'In Transit').length;
+    const billingRes = await this.storeService.query('SELECT total FROM billing');
+    const totalRevenue = billingRes.rows.reduce(
+      (acc: number, curr: any) => acc + parseFloat(curr.total || 0),
+      0,
+    );
 
-    const totalRevenue = billing.reduce((acc, curr) => acc + (curr.total || 0), 0);
-
-    const companiesCount = users.filter((u) => u.category === 'Companies').length;
+    const usersRes = await this.storeService.query(
+      "SELECT COUNT(*) FROM users WHERE category = 'Companies'",
+    );
+    const companiesCount = parseInt(usersRes.rows[0].count, 10);
 
     return [
       {
@@ -73,13 +81,17 @@ export class DashboardService {
   }
 
   async getMaterialDistribution() {
-    const logs = this.storeService.loadLogs;
-    const chemicalCount = logs.filter((l) => l.category === 'Chemical').length || 14;
-    const hazCount = logs.filter((l) => l.category === 'Hazardous').length || 8;
-    const wasteCount = logs.filter((l) => l.category === 'Waste Water').length || 5;
-    const nonHazCount = logs.filter((l) => l.category === 'Non-Hazard').length || 3;
+    const res = await this.storeService.query(
+      'SELECT category, COUNT(*) as count FROM load_logs GROUP BY category',
+    );
+    const rows = res.rows;
 
-    const total = chemicalCount + hazCount + wasteCount + nonHazCount;
+    const chemicalCount = parseInt(rows.find((r: any) => r.category === 'Chemical')?.count || '14', 10);
+    const hazCount = parseInt(rows.find((r: any) => r.category === 'Hazardous')?.count || '8', 10);
+    const wasteCount = parseInt(rows.find((r: any) => r.category === 'Waste Water')?.count || '5', 10);
+    const nonHazCount = parseInt(rows.find((r: any) => r.category === 'Non-Hazard')?.count || '3', 10);
+
+    const total = chemicalCount + hazCount + wasteCount + nonHazCount || 1;
 
     return [
       {
@@ -114,6 +126,31 @@ export class DashboardService {
   }
 
   async getRecentLoadLogs() {
-    return this.storeService.loadLogs.slice(0, 5);
+    const res = await this.storeService.query(
+      'SELECT * FROM load_logs ORDER BY created_at DESC LIMIT 5',
+    );
+    return res.rows.map((r: any) => ({
+      id: r.id,
+      date: r.date,
+      vehicle: r.vehicle,
+      driver: r.driver,
+      driverPhone: r.driver_phone,
+      company: r.company,
+      material: r.material,
+      category: r.category,
+      weightKg: parseFloat(r.weight_kg || 0),
+      weightDisplay: r.weight_display,
+      from: r.from_location,
+      to: r.to_location,
+      route: r.route,
+      type: r.type,
+      loadTime: r.load_time,
+      unloadTime: r.unload_time,
+      status: r.status,
+      amount: parseFloat(r.amount || 0),
+      sealNo: r.seal_no,
+      hazardClass: r.hazard_class,
+      createdAt: r.created_at,
+    }));
   }
 }

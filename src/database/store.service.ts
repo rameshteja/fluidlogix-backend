@@ -1,21 +1,279 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
+import { Pool } from 'pg';
 
 @Injectable()
 export class StoreService implements OnModuleInit {
+  private logger = new Logger(StoreService.name);
+  private pool: Pool;
+
   public users: any[] = [];
   public banks: any[] = [];
   public fleet: any[] = [];
   public billing: any[] = [];
   public loadLogs: any[] = [];
   public roles: any[] = [];
-  public capabilities: any[] = [];
 
-  onModuleInit() {
-    this.seedData();
+  constructor() {
+    const connectionString =
+      process.env.POSTGRES_URL ||
+      process.env.DATABASE_URL ||
+      'postgresql://neondb_owner:npg_HwvMF2dSlm3J@ep-spring-shadow-awlw30fj-pooler.c-12.us-east-1.aws.neon.tech/neondb?sslmode=require';
+
+    this.pool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+    });
   }
 
-  private seedData() {
-    // 1. Users
+  async onModuleInit() {
+    this.seedInMemoryData();
+    await this.syncDatabaseSeed();
+  }
+
+  async query(sql: string, params: any[] = []): Promise<any> {
+    try {
+      return await this.pool.query(sql, params);
+    } catch (error: any) {
+      this.logger.error(`Database Query Error: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  private async syncDatabaseSeed() {
+    try {
+      this.logger.log('Synchronizing baseline database tables and schema migrations...');
+
+      // Schema Alterations (Ensure columns exist)
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS password VARCHAR(255);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_by VARCHAR(64);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_by VARCHAR(64);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image VARCHAR(512);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS address_proof VARCHAR(512);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS driving_license_doc VARCHAR(512);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pan_card_doc VARCHAR(512);');
+      await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS company_registration_doc VARCHAR(512);');
+
+      // 1. Roles
+      const rolesRes = await this.pool.query('SELECT COUNT(*) FROM roles');
+      if (parseInt(rolesRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding roles into PostgreSQL...');
+        for (const r of this.roles) {
+          await this.pool.query(
+            `INSERT INTO roles (id, name, code, description, badge_color, user_count, is_system_locked, security_level, permissions)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+            [
+              r.id,
+              r.name,
+              r.code,
+              r.description,
+              r.badgeColor,
+              r.userCount || 0,
+              r.isSystemLocked || false,
+              r.securityLevel || 'Standard',
+              JSON.stringify(r.permissions || {}),
+            ],
+          );
+        }
+      }
+
+      // 2. Users
+      const usersRes = await this.pool.query('SELECT COUNT(*) FROM users');
+      if (parseInt(usersRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding users into PostgreSQL...');
+        for (const u of this.users) {
+          await this.pool.query(
+            `INSERT INTO users (
+              id, name, email, phone, category, license_no, license_expiry_date,
+              assigned_vehicle, company, owner, verified, status, vehicles_count,
+              drivers_count, date_registered
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            ON CONFLICT (id) DO NOTHING`,
+            [
+              u.id,
+              u.name,
+              u.email,
+              u.phone,
+              u.category,
+              u.licenseNo || null,
+              u.licenseExpiryDate || null,
+              u.assignedVehicle || null,
+              u.company || null,
+              u.owner || null,
+              u.verified || 'Verified',
+              u.status || 'Active',
+              u.vehiclesCount || 0,
+              u.driversCount || 0,
+              u.dateRegistered || new Date().toISOString().split('T')[0],
+            ],
+          );
+        }
+      }
+
+      // 3. Banks
+      const banksRes = await this.pool.query('SELECT COUNT(*) FROM banks');
+      if (parseInt(banksRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding banks into PostgreSQL...');
+        for (const b of this.banks) {
+          await this.pool.query(
+            `INSERT INTO banks (
+              id, owner_name, owner_phone, pan_number, assigned_tankers, bank_name,
+              account_holder, account_number, masked_account_number, account_type,
+              ifsc_code, branch_name, city, state, upi_id, verification_status,
+              payout_status, is_primary_payout_account, monthly_settlement_amt,
+              monthly_settlement_display, total_settled_ytd, total_settled_ytd_display,
+              tds_declaration_submitted, created_date
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+            ON CONFLICT (id) DO NOTHING`,
+            [
+              b.id,
+              b.ownerName,
+              b.ownerPhone,
+              b.panNumber,
+              b.assignedTankers || [],
+              b.bankName,
+              b.accountHolder,
+              b.accountNumber,
+              b.maskedAccountNumber,
+              b.accountType,
+              b.ifscCode,
+              b.branchName,
+              b.city,
+              b.state,
+              b.upiId || null,
+              b.verificationStatus || 'Verified',
+              b.payoutStatus || 'Ready for Payout',
+              b.isPrimaryPayoutAccount || false,
+              b.monthlySettlementAmt || 0,
+              b.monthlySettlementDisplay || '₹0',
+              b.totalSettledYTD || 0,
+              b.totalSettledYTDDisplay || '₹0',
+              b.tdsDeclarationSubmitted !== undefined ? b.tdsDeclarationSubmitted : true,
+              b.createdDate || null,
+            ],
+          );
+        }
+      }
+
+      // 4. Fleet
+      const fleetRes = await this.pool.query('SELECT COUNT(*) FROM fleet');
+      if (parseInt(fleetRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding fleet into PostgreSQL...');
+        for (const f of this.fleet) {
+          await this.pool.query(
+            `INSERT INTO fleet (
+              id, plate_no, tanker_type, capacity, capacity_display, owner, driver,
+              company, material, status, last_service_date, current_location,
+              registration_date, gps_status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            ON CONFLICT (id) DO NOTHING`,
+            [
+              f.id,
+              f.plateNo,
+              f.tankerType,
+              f.capacity,
+              f.capacityDisplay,
+              f.owner,
+              f.driver,
+              f.company,
+              f.material,
+              f.status || 'Active',
+              f.lastServiceDate || null,
+              f.currentLocation || null,
+              f.registrationDate || new Date().toISOString().split('T')[0],
+              f.gpsStatus || 'Online',
+            ],
+          );
+        }
+      }
+
+      // 5. Billing
+      const billingRes = await this.pool.query('SELECT COUNT(*) FROM billing');
+      if (parseInt(billingRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding billing into PostgreSQL...');
+        for (const bl of this.billing) {
+          await this.pool.query(
+            `INSERT INTO billing (
+              id, invoice_no, vehicle, plate_no, owner, month, trips,
+              total_weight_kg, total_weight_display, local_trips, non_local_trips,
+              local_amt, local_amt_display, non_local_amt, non_local_amt_display,
+              total, total_display, status, generated_date, due_date, paid_date,
+              payment_method, transaction_ref
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+            ON CONFLICT (id) DO NOTHING`,
+            [
+              bl.id,
+              bl.invoiceNo,
+              bl.vehicle,
+              bl.plateNo,
+              bl.owner,
+              bl.month,
+              bl.trips || 0,
+              bl.totalWeightKg || 0,
+              bl.totalWeightDisplay || '0 kg',
+              bl.localTrips || 0,
+              bl.nonLocalTrips || 0,
+              bl.localAmt || 0,
+              bl.localAmtDisplay || '₹0',
+              bl.nonLocalAmt || 0,
+              bl.nonLocalAmtDisplay || '₹0',
+              bl.total || 0,
+              bl.totalDisplay || '₹0',
+              bl.status || 'Generated',
+              bl.generatedDate || null,
+              bl.dueDate || null,
+              bl.paidDate || null,
+              bl.paymentMethod || null,
+              bl.transactionRef || null,
+            ],
+          );
+        }
+      }
+
+      // 6. Load Logs
+      const logsRes = await this.pool.query('SELECT COUNT(*) FROM load_logs');
+      if (parseInt(logsRes.rows[0].count, 10) === 0) {
+        this.logger.log('Seeding load_logs into PostgreSQL...');
+        for (const l of this.loadLogs) {
+          await this.pool.query(
+            `INSERT INTO load_logs (
+              id, date, vehicle, driver, driver_phone, company, material, category,
+              weight_kg, weight_display, from_location, to_location, route, type,
+              load_time, unload_time, status, amount, seal_no, hazard_class
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+            ON CONFLICT (id) DO NOTHING`,
+            [
+              l.id,
+              l.date,
+              l.vehicle,
+              l.driver,
+              l.driverPhone || null,
+              l.company,
+              l.material,
+              l.category,
+              l.weightKg,
+              l.weightDisplay,
+              l.from,
+              l.to,
+              l.route,
+              l.type,
+              l.loadTime || null,
+              l.unloadTime || null,
+              l.status || 'In Transit',
+              l.amount || 0,
+              l.sealNo || null,
+              l.hazardClass || null,
+            ],
+          );
+        }
+      }
+
+      this.logger.log('✅ Baseline seed synchronization complete!');
+    } catch (err: any) {
+      this.logger.warn(`Database seed sync notice: ${err.message}`);
+    }
+  }
+
+  private seedInMemoryData() {
     this.users = [
       {
         id: 'USR-D101',
@@ -119,7 +377,6 @@ export class StoreService implements OnModuleInit {
       },
     ];
 
-    // 2. Owner Banks
     this.banks = [
       {
         id: 'OBNK-001',
@@ -144,13 +401,7 @@ export class StoreService implements OnModuleInit {
         monthlySettlementDisplay: '₹2,77,400',
         totalSettledYTD: 1845000,
         totalSettledYTDDisplay: '₹18,45,000',
-        lastSettlementDate: '21 Jul 2025',
-        lastTxnRef: 'NEFT-IN8829104',
-        tdsDeclarationSubmitted: true,
-        pennyDropPassed: true,
-        colorTheme: 'blue',
         createdDate: '12 Jan 2024',
-        notes: 'Primary escrow payout account verified via Penny Drop.',
       },
       {
         id: 'OBNK-002',
@@ -175,46 +426,10 @@ export class StoreService implements OnModuleInit {
         monthlySettlementDisplay: '₹3,12,000',
         totalSettledYTD: 2150000,
         totalSettledYTDDisplay: '₹21,50,000',
-        lastSettlementDate: '18 Jul 2025',
-        lastTxnRef: 'RTGS-SBIN99182',
-        tdsDeclarationSubmitted: true,
-        pennyDropPassed: true,
-        colorTheme: 'emerald',
         createdDate: '05 Mar 2024',
-      },
-      {
-        id: 'OBNK-003',
-        ownerName: 'Srinivas Rao',
-        ownerPhone: '+91 94401 55219',
-        panNumber: 'LMNOP9012J',
-        assignedTankers: ['TK-003'],
-        bankName: 'ICICI Bank',
-        accountHolder: 'Srinivas Fleet Services',
-        accountNumber: '001105029381',
-        maskedAccountNumber: '•••• •••• 9381',
-        accountType: 'Savings Account',
-        ifscCode: 'ICIC0000011',
-        branchName: 'Auto Nagar Branch',
-        city: 'Vijayawada',
-        state: 'Andhra Pradesh',
-        verificationStatus: 'Pending Verification',
-        payoutStatus: 'On Hold (KYC Pending)',
-        isPrimaryPayoutAccount: false,
-        monthlySettlementAmt: 145000,
-        monthlySettlementDisplay: '₹1,45,000',
-        totalSettledYTD: 620000,
-        totalSettledYTDDisplay: '₹6,20,000',
-        lastSettlementDate: '02 Jun 2025',
-        lastTxnRef: 'NEFT-ICIC44192',
-        tdsDeclarationSubmitted: false,
-        pennyDropPassed: false,
-        colorTheme: 'amber',
-        createdDate: '19 Apr 2024',
-        notes: 'Awaiting updated PAN card upload for KYC completion.',
       },
     ];
 
-    // 3. Fleet
     this.fleet = [
       {
         id: 'TK-001',
@@ -229,8 +444,6 @@ export class StoreService implements OnModuleInit {
         status: 'Active',
         lastServiceDate: '2025-06-15',
         registrationDate: '2023-01-10',
-        pucExpiry: '2025-12-31',
-        insuranceExpiry: '2026-05-15',
         gpsStatus: 'Online',
         currentLocation: 'Visakhapatnam Port Depot',
       },
@@ -250,48 +463,14 @@ export class StoreService implements OnModuleInit {
         gpsStatus: 'Online',
         currentLocation: 'NH-65 Vijayawada Highway',
       },
-      {
-        id: 'TK-003',
-        plateNo: 'MH04EF9012',
-        tankerType: 'Water Tanker',
-        capacity: 15000,
-        capacityDisplay: '15,000 L',
-        owner: 'Srinivas Rao',
-        driver: 'Vijay Sharma',
-        company: 'AquaTech Pvt Ltd',
-        material: 'Waste Water',
-        status: 'Maintenance',
-        lastServiceDate: '2025-07-10',
-        gpsStatus: 'Offline',
-        currentLocation: 'Auto Nagar Garage, Vijayawada',
-      },
-      {
-        id: 'TK-004',
-        plateNo: 'KA01GH3456',
-        tankerType: 'General Tanker',
-        capacity: 18000,
-        capacityDisplay: '18,000 L',
-        owner: 'Kishore Patel',
-        driver: 'Anand Reddy',
-        company: 'EcoWaste Corp',
-        material: 'Non-Hazard',
-        status: 'Idle',
-        lastServiceDate: '2025-05-20',
-        gpsStatus: 'Online',
-        currentLocation: 'Hyderabad Logistics Hub',
-      },
     ];
 
-    // 4. Monthly Billing Invoices
     this.billing = [
       {
         id: 'BILL-2025-07-001',
         vehicle: 'TK-001',
         plateNo: 'AP09AB1234',
         owner: 'Ravi Kumar',
-        ownerPhone: '+91 98451 22310',
-        bankAccount: 'HDFC **** 4591',
-        ifscCode: 'HDFC0001234',
         month: 'July 2025',
         trips: 28,
         totalWeightKg: 498000,
@@ -317,9 +496,6 @@ export class StoreService implements OnModuleInit {
         vehicle: 'TK-002',
         plateNo: 'TS07CD5678',
         owner: 'Prakash Reddy',
-        ownerPhone: '+91 97312 88410',
-        bankAccount: 'SBI **** 9284',
-        ifscCode: 'SBIN0004812',
         month: 'July 2025',
         trips: 32,
         totalWeightKg: 580000,
@@ -339,12 +515,10 @@ export class StoreService implements OnModuleInit {
       },
     ];
 
-    // 5. Load Logs / Dispatches
     this.loadLogs = [
       {
         id: 'LOG-8841',
         date: '19 Jul 2025',
-        dateRaw: '2025-07-19',
         vehicle: 'TK-001',
         driver: 'Suresh Mohan',
         driverPhone: '+91 98451 22310',
@@ -363,12 +537,10 @@ export class StoreService implements OnModuleInit {
         amount: 45000,
         sealNo: 'SL-8842',
         hazardClass: 'Class 8 - Corrosive',
-        createdAt: '2025-07-19T06:30:00Z',
       },
       {
         id: 'LOG-8842',
         date: '19 Jul 2025',
-        dateRaw: '2025-07-19',
         vehicle: 'TK-002',
         driver: 'Ramesh Kumar',
         driverPhone: '+91 97312 88410',
@@ -387,11 +559,9 @@ export class StoreService implements OnModuleInit {
         amount: 52000,
         sealNo: 'SL-9910',
         hazardClass: 'Class 9 - Toxic/Hazardous',
-        createdAt: '2025-07-19T08:15:00Z',
       },
     ];
 
-    // 6. Capability & Role Matrix
     this.roles = [
       {
         id: 'ROLE-01',
@@ -409,8 +579,6 @@ export class StoreService implements OnModuleInit {
           'mod-billing': ['view', 'add', 'edit', 'delete', 'export', 'approve', 'print', 'audit'],
           'mod-loadlogs': ['view', 'add', 'edit', 'delete', 'export', 'print'],
         },
-        createdAt: '2024-01-01',
-        updatedAt: '2025-07-20',
       },
       {
         id: 'ROLE-02',
@@ -426,8 +594,6 @@ export class StoreService implements OnModuleInit {
           'mod-fleet': ['view', 'add', 'edit', 'export'],
           'mod-loadlogs': ['view', 'add', 'edit', 'print'],
         },
-        createdAt: '2024-02-15',
-        updatedAt: '2025-07-10',
       },
     ];
   }

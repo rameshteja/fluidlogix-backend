@@ -17,6 +17,11 @@ export class RegisterCompanyDto {
   @IsNotEmpty()
   email: string;
 
+  @ApiPropertyOptional({ example: 'Password123!' })
+  @IsOptional()
+  @IsString()
+  password?: string;
+
   @ApiProperty({ example: '+91 040 23456789' })
   @IsString()
   @IsNotEmpty()
@@ -26,4 +31,19 @@ export class RegisterCompanyDto {
   @IsOptional()
   @IsString()
   gstNumber?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/profiles/chemcorp.jpg' })
+  @IsOptional()
+  @IsString()
+  profileImage?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/docs/address_chemcorp.pdf' })
+  @IsOptional()
+  @IsString()
+  addressProof?: string;
+
+  @ApiPropertyOptional({ example: 'https://storage.fluidlogix.com/docs/cert_chemcorp.pdf' })
+  @IsOptional()
+  @IsString()
+  companyRegistrationDoc?: string;
 }
