@@ -1,0 +1,402 @@
+{
+  "info": {
+    "_postman_id": "fluidlogix-api-collection-2026",
+    "name": "FluidLogix NestJS Backend API",
+    "description": "Production-grade Postman collection for FluidLogix NestJS Backend API covering Auth, Users, Banks, Fleet, Billing, Load Logs, Capabilities, and Dashboard.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth Module",
+      "item": [
+        {
+          "name": "Login User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData && jsonData.data && jsonData.data.token) {",
+                  "    pm.collectionVariables.set('authToken', jsonData.data.token);",
+                  "    console.log('Saved token:', jsonData.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@fluidlogix.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Register Fleet Owner",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ravi Kumar\",\n  \"email\": \"ravi.kumar@logisticsnet.in\",\n  \"password\": \"Password123!\",\n  \"phone\": \"+91 98451 22310\",\n  \"companyName\": \"Ravi Kumar Transport & Logistics\",\n  \"panNumber\": \"ABCDE1234F\",\n  \"gstNumber\": \"37ABCDE1234F1Z5\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@fluidlogix.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "forgot-password"]
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@fluidlogix.com\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "verify-otp"]
+            }
+          }
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users Module",
+      "item": [
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/USR-001",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "USR-001"]
+            }
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Suresh Mohan\",\n  \"phone\": \"+91 98765 43210\",\n  \"email\": \"suresh.mohan@fluidlogix.com\",\n  \"category\": \"Drivers\",\n  \"licenseNo\": \"DL-AP-1234567\",\n  \"assignedVehicle\": \"TK-001\",\n  \"company\": \"ChemCorp Ltd\",\n  \"status\": \"Active\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Banks Module",
+      "item": [
+        {
+          "name": "Get Bank Accounts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/banks?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["banks"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Bank Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/banks/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["banks", "stats"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fleet Module",
+      "item": [
+        {
+          "name": "Get Fleet Vehicles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/fleet?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["fleet"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register Vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plateNo\": \"AP09AB1234\",\n  \"tankerType\": \"Chemical Tanker\",\n  \"capacity\": 20000,\n  \"owner\": \"Ravi Kumar\",\n  \"driver\": \"Suresh Mohan\",\n  \"company\": \"ChemCorp Ltd\",\n  \"material\": \"Chemical\",\n  \"status\": \"Active\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fleet",
+              "host": ["{{baseUrl}}"],
+              "path": ["fleet"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Billing Module",
+      "item": [
+        {
+          "name": "Get Billing Invoices",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/billing?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Billing Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/billing/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Pay Now Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingId\": \"BILL-2025-07-001\",\n  \"amount\": 134800,\n  \"paymentMethod\": \"NEFT/RTGS\",\n  \"transactionRef\": \"TXN994819201\",\n  \"paidDate\": \"2025-07-20\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/billing/pay-now",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing", "pay-now"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load Logs Module",
+      "item": [
+        {
+          "name": "Get Load Logs",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/load-logs?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["load-logs"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Load Log Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/load-logs/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["load-logs", "stats"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Capabilities Module",
+      "item": [
+        {
+          "name": "Get System Roles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/capabilities/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["capabilities", "roles"]
+            }
+          }
+        },
+        {
+          "name": "Get Capability Matrix",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/capabilities/matrix",
+              "host": ["{{baseUrl}}"],
+              "path": ["capabilities", "matrix"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard Module",
+      "item": [
+        {
+          "name": "Get Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Get Revenue Trend",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/revenue-trend",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "revenue-trend"]
+            }
+          }
+        },
+        {
+          "name": "Get Material Distribution",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/material-distribution",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "material-distribution"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
